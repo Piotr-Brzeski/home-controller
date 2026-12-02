@@ -9,7 +9,12 @@
 #include "mqtt.h"
 #include "exception.h"
 #include <cpp-log/log.h>
+// mosquitto headers use anonymous structs which are rejected with -Werror
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wgnu-anonymous-struct"
+#pragma clang diagnostic ignored "-Wnested-anon-types"
 #include <mosquitto.h>
+#pragma clang diagnostic pop
 #include <mutex>
 #include <cassert>
 

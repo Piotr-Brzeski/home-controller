@@ -109,7 +109,16 @@ void mqtt_system::call(std::string const& name, std::string message) {
 	try {
 		//	{"brightness":100,"color_mode":"color_temp","color_temp":250,"color_temp_startup":454,"linkquality":248,"power_on_behavior":"previous","state":"ON","update":{"installed_version":587814449,"latest_version":587814449,"state":"idle"}}
 		static auto const brightness_key = std::string("brightness");
+		static auto const state_key = std::string("state");
+		static auto const state_off = std::string("OFF");
 		auto state_json = json(std::move(message));
+		// When the bulb is off, "brightness" holds the last level used to restore it on power on,
+		// so it must not be treated as the current brightness.
+		auto state_value = state_json.get().get(state_key);
+		if(state_value && state_value->get_string() == state_off) {
+			m_callback(name, 0);
+			return;
+		}
 		auto raw_brightness_value = state_json.get().get(brightness_key);
 		if(raw_brightness_value) {
 			auto raw_brightness = raw_brightness_value->get_int();
