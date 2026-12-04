@@ -48,6 +48,12 @@ device_type dirigera_system::get_device_type(std::string const& name) const {
 	return device_type::none;
 }
 
+std::uint8_t dirigera_system::max_level([[maybe_unused]] std::string const& name) const {
+	// Bulbs are not supported by this system
+	assert(false);
+	return 1;
+}
+
 void dirigera_system::start(std::vector<std::string> const& names) {
 	std::set<std::string> ids;
 	std::vector<std::string> unknown_names;

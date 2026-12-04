@@ -9,6 +9,7 @@
 #include "bulbs_group.h"
 #include <algorithm>
 #include <numeric>
+#include <cmath>
 #include <cassert>
 
 using namespace home;
@@ -48,10 +49,12 @@ bulbs_group::~bulbs_group() {
 	m_thread.join();
 }
 
-void bulbs_group::add(bulb_get get, bulb_set set) {
+void bulbs_group::add(bulb_get get, bulb_set set, std::uint8_t max_level) {
+	assert(max_level >= bulb::min_brightness);
 	auto lock = std::lock_guard(m_mutex);
 	m_members.push_back({get, set});
 	m_status.push_back(bulb::zero_brightness);
+	m_max.push_back(max_level);
 	m_to_set.push_back(false);
 }
 
@@ -60,57 +63,66 @@ void bulbs_group::toggle() {
 	prepare_status(false);
 	{
 		bool is_on = std::ranges::any_of(m_status, [](auto& m){ return m != bulb::zero_brightness; });
-		auto new_brightness = is_on ? bulb::zero_brightness : bulb::max_brightness;
 		for(std::size_t i = 0; i < size(); ++i) {
-			set(i, new_brightness);
+			set(i, is_on ? bulb::zero_brightness : m_max[i]);
 		}
 	}
 	send();
 }
 
+// Increases the bulb with the lowest relative brightness after the increase: (status + 1) / max.
+// On a tie the first bulb is selected.
 void bulbs_group::increase() {
 	auto lock = std::lock_guard(m_mutex);
 	prepare_status(false);
 	{
 		assert(size() > 0);
-		std::size_t index = 0;
-		auto min_brightness = m_status[index];
-		for(std::size_t i = 1; i < size(); ++i) {
-			auto brightness = m_status[i];
-			if(brightness < min_brightness) {
-				min_brightness = brightness;
+		std::optional<std::size_t> index;
+		for(std::size_t i = 0; i < size(); ++i) {
+			if(m_status[i] >= m_max[i]) {
+				continue;
+			}
+			// (status[i] + 1) / max[i] < (status[index] + 1) / max[index]
+			if(!index || (m_status[i] + 1U) * m_max[*index] < (m_status[*index] + 1U) * m_max[i]) {
 				index = i;
 			}
 		}
-		if(min_brightness < bulb::max_brightness) {
-			set(index, min_brightness + 1);
+		if(index) {
+			set(*index, m_status[*index] + 1);
 		}
 	}
 	send();
 }
 
+// Decreases the bulb with the highest relative brightness: status / max.
+// On a tie the last bulb is selected.
 void bulbs_group::decrease() {
 	auto lock = std::lock_guard(m_mutex);
 	prepare_status(false);
 	{
 		assert(size() > 0);
-		std::size_t index = size() - 1;
-		auto max_brightness = m_status[index];
-		for(auto i = index; i > 0; --i) {
-			auto brightness = m_status[i - 1];
-			if(brightness > max_brightness) {
-				max_brightness = brightness;
-				index = i - 1;
+		std::optional<std::size_t> index;
+		for(std::size_t i = size(); i > 0; --i) {
+			auto j = i - 1;
+			if(m_status[j] == bulb::zero_brightness) {
+				continue;
+			}
+			// status[j] / max[j] > status[index] / max[index]
+			if(!index || unsigned{m_status[j]} * m_max[*index] > unsigned{m_status[*index]} * m_max[j]) {
+				index = j;
 			}
 		}
-		if(max_brightness > bulb::zero_brightness) {
-			set(index, max_brightness - 1);
+		if(index) {
+			set(*index, m_status[*index] - 1);
 		}
 	}
 	send();
 }
 
 // 0 - 100
+// The total number of levels is distributed with the largest remainder method:
+// every bulb gets floor(brightness% of its max) and the missing levels go to the bulbs
+// with the largest fractional part (on a tie to the bulb with the lower index).
 void bulbs_group::set_brigntness(std::uint8_t brightness) {
 	if(brightness > 100) {
 		assert(false);
@@ -119,14 +131,34 @@ void bulbs_group::set_brigntness(std::uint8_t brightness) {
 	auto lock = std::lock_guard(m_mutex);
 	prepare_status(false);
 	{
-		auto max = size() * bulb::max_brightness;
-		auto new_brightness = std::round(brightness/100.0 * max);
-		auto low_value = static_cast<std::uint8_t>(new_brightness / size());
-		auto number_of_high_digits = static_cast<std::size_t>(new_brightness) % size();
-		auto new_bulb_brightness = std::vector<std::uint8_t>(number_of_high_digits, low_value + 1);
-		new_bulb_brightness.resize(size(), low_value);
-		for(auto i = 0U; i < size(); ++i) {
-			set(i, new_bulb_brightness[i]);
+		auto max = std::reduce(m_max.begin(), m_max.end(), 0U);
+		auto total = static_cast<unsigned>(std::round(brightness/100.0 * max));
+		// Ideal level of a bulb is brightness * max[i] / 100 = levels[i] + remainders[i] / 100
+		auto levels = std::vector<std::uint8_t>(size());
+		auto remainders = std::vector<unsigned>(size());
+		auto assigned = 0U;
+		for(std::size_t i = 0; i < size(); ++i) {
+			auto ideal = unsigned{brightness} * m_max[i];
+			levels[i] = static_cast<std::uint8_t>(ideal / 100);
+			remainders[i] = ideal % 100;
+			assigned += levels[i];
+		}
+		assert(assigned <= total);
+		auto order = std::vector<std::size_t>(size());
+		std::iota(order.begin(), order.end(), 0);
+		std::ranges::stable_sort(order, [&remainders](auto a, auto b){ return remainders[a] > remainders[b]; });
+		for(auto i : order) {
+			if(assigned >= total) {
+				break;
+			}
+			if(levels[i] < m_max[i]) {
+				++levels[i];
+				++assigned;
+			}
+		}
+		assert(assigned == total);
+		for(std::size_t i = 0; i < size(); ++i) {
+			set(i, levels[i]);
 		}
 	}
 	send();
@@ -140,10 +172,9 @@ std::uint8_t bulbs_group::get_brightness() {
 		return bulb::zero_brightness;
 	}
 	{
-		auto sum = std::reduce(m_status.begin(), m_status.end());
-		auto max = size() * bulb::max_brightness;
-		auto brightness = 100.0 * sum / max;
-		auto result = static_cast<std::uint8_t>(brightness);
+		auto sum = std::reduce(m_status.begin(), m_status.end(), 0U);
+		auto max = std::reduce(m_max.begin(), m_max.end(), 0U);
+		auto result = static_cast<std::uint8_t>(100 * sum / max);
 		assert(result <= 100);
 		return result;
 	}

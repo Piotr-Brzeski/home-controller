@@ -24,6 +24,7 @@ public:
 	dirigera_system(std::string const& address, std::string const& access_token);
 	
 	device_type get_device_type(std::string const& name) const override;
+	std::uint8_t max_level(std::string const& name) const override;
 	void start(std::vector<std::string> const& names) override;
 	void ping(std::string const& name) override;
 	void set(std::string const& name, std::uint8_t brightness) override;

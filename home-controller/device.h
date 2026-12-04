@@ -50,9 +50,11 @@ public:
 	
 private:
 	void thread_checker() {
+#ifndef NDEBUG
 		static auto first_thread = std::this_thread::get_id();
 		auto thread = std::this_thread::get_id();
 		assert(thread == first_thread);
+#endif
 	}
 	
 	std::string           m_name;
@@ -67,9 +69,21 @@ class bulb: public device<std::uint8_t> {
 public:
 	static constexpr std::uint8_t zero_brightness = 0;
 	static constexpr std::uint8_t min_brightness = 1;
-	static constexpr std::uint8_t max_brightness = 7;
-	
-	using device::device;
+
+	bulb(std::string const& name, system_base& system, std::uint8_t max_level, std::vector<callback> update_callbacks = {})
+		: device(name, system, std::move(update_callbacks))
+		, m_max_level(max_level)
+	{
+		assert(m_max_level >= min_brightness);
+	}
+
+	// Thread-safe: the value is immutable after construction
+	std::uint8_t max_level() const {
+		return m_max_level;
+	}
+
+private:
+	std::uint8_t const m_max_level;
 };
 
 }

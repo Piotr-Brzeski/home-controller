@@ -80,7 +80,7 @@ void controller::initialize() {
 		auto const& group_name = group_definition.first;
 		auto bulbs_group = get_group(group_name);
 		for(auto& device_name : group_definition.second.devices) {
-			bulbs_group->add(m_systems.bulb_getter(device_name), m_systems.bulb_setter(device_name));
+			bulbs_group->add(m_systems.bulb_getter(device_name), m_systems.bulb_setter(device_name), m_systems.bulb_max_level(device_name));
 		}
 		homekit_group_names.push_back(group_name);
 	}

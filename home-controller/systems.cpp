@@ -7,6 +7,7 @@
 //
 
 #include "systems.h"
+#include "exception.h"
 #include <chrono>
 #include <algorithm>
 #include <iterator>
@@ -26,7 +27,8 @@ void systems::add_devices(std::map<std::string, std::vector<bulb::callback>> con
 		auto system_with_bulb = get_system(bulb_name, device_type::bulb);
 		m_device_names[system_with_bulb].push_back(bulb_name);
 		auto const& bulb_update_callbacks = bulb_config.second;
-		m_bulbs.emplace(bulb_name, std::make_unique<bulb>(bulb_name, *system_with_bulb, bulb_update_callbacks));
+		auto max_level = system_with_bulb->max_level(bulb_name);
+		m_bulbs.emplace(bulb_name, std::make_unique<bulb>(bulb_name, *system_with_bulb, max_level, bulb_update_callbacks));
 	}
 	for(auto& outlet_name : outlet_names) {
 		auto system_with_outlet = get_system(outlet_name, device_type::outlet);
@@ -71,6 +73,10 @@ systems::bulb_set systems::bulb_setter(const std::string &name) {
 	};
 }
 
+std::uint8_t systems::bulb_max_level(std::string const& name) {
+	return get_bulb(name)->max_level();
+}
+
 systems::outlet_get systems::outlet_getter(const std::string &name) {
 	return [outlet = get_outlet(name)]() {
 		return outlet->state();
@@ -93,8 +99,7 @@ system_base* systems::get_system(std::string const& dev_name, device_type dev_ty
 			return system.get();
 		}
 	}
-	// TODO: throw
-	assert(false);
+	throw exception("No system provides device: " + dev_name);
 }
 
 bulb* systems::get_bulb(std::string const& name) {

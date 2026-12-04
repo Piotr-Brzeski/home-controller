@@ -3,7 +3,7 @@
 //  home-controller
 //
 //  Created by Piotr Brzeski on 2023-06-13.
-//  Copyright © 2023-2024 Brzeski.net. All rights reserved.
+//  Copyright © 2023-2026 Brzeski.net. All rights reserved.
 //
 
 #pragma once
@@ -26,7 +26,7 @@ public:
 	bulbs_group();
 	~bulbs_group();
 	
-	void add(bulb_get get, bulb_set set);
+	void add(bulb_get get, bulb_set set, std::uint8_t max_level);
 	
 	void toggle();
 	void increase();
@@ -61,9 +61,8 @@ private:
 	clock::time_point                m_last_set;
 	std::optional<clock::time_point> m_send_time;
 	std::vector<std::uint8_t>        m_status;
+	std::vector<std::uint8_t>        m_max;
 	std::vector<bool>                m_to_set;
-	
-	std::uint8_t                     m_last_set_value = 0;
 	
 };
 

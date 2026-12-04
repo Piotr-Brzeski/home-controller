@@ -33,6 +33,7 @@ public:
 
 	bulb_get bulb_getter(std::string const& name);
 	bulb_set bulb_setter(std::string const& name);
+	std::uint8_t bulb_max_level(std::string const& name);
 	outlet_get outlet_getter(std::string const& name);
 	outlet_set outlet_setter(std::string const& name);
 

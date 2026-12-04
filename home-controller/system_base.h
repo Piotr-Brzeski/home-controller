@@ -3,6 +3,7 @@
 //  home-controller
 //
 //  Created by Piotr Brzeski on 2024-04-14.
+//  Copyright © 2024 Brzeski.net. All rights reserved.
 //
 
 #pragma once
@@ -26,6 +27,8 @@ public:
 	}
 	
 	virtual device_type get_device_type(std::string const& name) const = 0;
+	// Number of brightness levels (above zero) of a device of type device_type::bulb
+	virtual std::uint8_t max_level(std::string const& name) const = 0;
 	virtual void start(std::vector<std::string> const& names) = 0;
 	virtual void stop() {}
 	virtual void ping(std::string const& name) = 0;
