@@ -3,7 +3,7 @@
 //  home-controller
 //
 //  Created by Piotr Brzeski on 2024-12-01.
-//  Copyright © 2024 Brzeski.net. All rights reserved.
+//  Copyright © 2024-2026 Brzeski.net. All rights reserved.
 //
 
 #pragma once

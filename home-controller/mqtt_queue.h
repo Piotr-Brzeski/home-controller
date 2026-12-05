@@ -3,7 +3,7 @@
 //  home-controller
 //
 //  Created by Piotr Brzeski on 2024-06-15.
-//  Copyright © 2023-2024 Brzeski.net. All rights reserved.
+//  Copyright © 2023-2026 Brzeski.net. All rights reserved.
 //
 
 #pragma once
@@ -40,9 +40,14 @@ public:
 	mqtt_queue(mqtt_config configuration);
 	
 protected:
+	/// Publishes the message on "<queue>/<name>/set" (changes the device state)
 	void publish(std::string const& name, std::string const& message);
+	/// Publishes the message on "<queue>/<name>/get" (requests the device state)
+	void publish_get(std::string const& name, std::string const& message);
 	
 private:
+	void publish(std::string const& name, char const* suffix, std::string const& message);
+	
 	mqtt m_publisher;
 };
 

@@ -3,7 +3,7 @@
 //  home-controller
 //
 //  Created by Piotr Brzeski on 2024-06-15.
-//  Copyright © 2023-2024 Brzeski.net. All rights reserved.
+//  Copyright © 2023-2026 Brzeski.net. All rights reserved.
 //
 
 #include "mqtt_queue.h"
@@ -40,6 +40,14 @@ mqtt_queue::mqtt_queue(mqtt_config configuration)
 }
 
 void mqtt_queue::publish(std::string const& name, std::string const& message) {
-	auto channel = m_configuration.queue_name + '/' + name + "/set";
+	publish(name, "/set", message);
+}
+
+void mqtt_queue::publish_get(std::string const& name, std::string const& message) {
+	publish(name, "/get", message);
+}
+
+void mqtt_queue::publish(std::string const& name, char const* suffix, std::string const& message) {
+	auto channel = m_configuration.queue_name + '/' + name + suffix;
 	m_publisher.publish(channel, message);
 }
